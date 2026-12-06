@@ -6,7 +6,8 @@ A coursework project in two parts:
 2. ***When I Wake Up*** — a first-person dreamcore game made in Godot and Blender, whose scenes were inspired by the collages.
 
 ▶ **Play the game:** https://ihaterainyday.itch.io/when-i-wake-up
-📁 **Datasets (OneDrive):** _link coming soon_
+
+📁 **Datasets (OneDrive):** [Open the datasets folder](https://liveuclac-my.sharepoint.com/:f:/g/personal/ucbvmt7_ucl_ac_uk/IgAkAvRZpd9nRItlVDNWw09mAT478ao6-3JrxYNKS8z0h5s?e=NBYuie)
 
 ---
 
