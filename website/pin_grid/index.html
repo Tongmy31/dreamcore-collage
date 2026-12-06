@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --text: #31333f; --sub: #808495; --card: #f3f2ef; --accent: #e60023; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Source Sans Pro", -apple-system, "PingFang SC", sans-serif; color: var(--text); background: transparent; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px 14px; padding: 4px 2px 12px; }
+  .card { position: relative; }
+  .imgbox { position: relative; border-radius: 16px; overflow: hidden; background: var(--card); aspect-ratio: 1 / 1;
+            display: flex; align-items: center; justify-content: center; }
+  .imgbox img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; transition: transform .2s; }
+  .card.scene .imgbox img { width: 100%; height: 100%; object-fit: cover; }
+  .imgbox::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,0); transition: background .15s; pointer-events: none; }
+  .card:hover .imgbox::after { background: rgba(0,0,0,.28); }
+  .card.selected .imgbox { box-shadow: 0 0 0 3px var(--accent) inset; }
+  .btn { position: absolute; top: 10px; right: 10px; z-index: 2; border: 0; border-radius: 22px; padding: 10px 16px;
+         font-size: 15px; font-weight: 600; color: #fff; background: var(--accent); cursor: pointer;
+         opacity: 0; transform: translateY(-4px); transition: opacity .15s, transform .15s; font-family: inherit; }
+  .card:hover .btn { opacity: 1; transform: none; }
+  .card.selected .btn { opacity: 1; transform: none; background: #111; }
+  .card.selected:hover .btn::after { content: " · Remove"; font-weight: 400; }
+  .btn:hover { filter: brightness(.92); }
+  .title { margin: 8px 2px 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub { margin: 2px 2px 0; font-size: 13px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sw { display: flex; gap: 2px; margin: 5px 2px 0; }
+  .sw span { width: 14px; height: 9px; border-radius: 2px; }
+  .desc { margin: 4px 2px 0; font-size: 13px; color: var(--sub); line-height: 1.35;
+          display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .empty { color: var(--sub); font-size: 13px; padding: 8px 2px; }
+</style>
+</head>
+<body>
+<div class="grid" id="grid"></div>
+<script>
+  // Minimal Streamlit component protocol (no build step needed)
+  function send(type, extra) {
+    window.parent.postMessage(Object.assign({ isStreamlitMessage: true, apiVersion: 1, type: type }, extra || {}), "*");
+  }
+  const grid = document.getElementById("grid");
+
+  // Height = height of the cards only (not of the page), and only sent when it really changes.
+  // (Using the page height made the frame grow -> re-measure -> grow ... which made it flicker.)
+  let lastH = -1;
+  function setHeight() {
+    const h = Math.ceil(grid.getBoundingClientRect().height) + 16;
+    if (Math.abs(h - lastH) > 2) {
+      lastH = h;
+      send("streamlit:setFrameHeight", { height: h });
+    }
+  }
+  // remove the "app.pin_grid" tooltip that the browser shows for the frame
+  try { if (window.frameElement) window.frameElement.removeAttribute("title"); } catch (e) {}
+
+  function render(args) {
+    grid.innerHTML = "";
+    const items = args.items || [];
+    if (!items.length) {
+      grid.innerHTML = '<div class="empty">' + (args.empty_text || "") + "</div>";
+    }
+    for (const it of items) {
+      const card = document.createElement("div");
+      card.className = "card" + (args.kind === "scene" ? " scene" : "") + (it.selected ? " selected" : "");
+
+      const box = document.createElement("div");
+      box.className = "imgbox";
+      const img = document.createElement("img");
+      img.src = it.img; img.alt = it.title; img.loading = "lazy";
+      img.onload = setHeight;
+      box.appendChild(img);
+
+      if (args.add_label) {
+        const btn = document.createElement("button");
+        btn.className = "btn";
+        btn.textContent = it.selected ? args.done_label : args.add_label;
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          // optimistic update, Python re-renders right after
+          it.selected = !it.selected;
+          card.classList.toggle("selected", it.selected);
+          btn.textContent = it.selected ? args.done_label : args.add_label;
+          send("streamlit:setComponentValue", {
+            value: { path: it.id, selected: it.selected, nonce: Date.now() + "-" + Math.random() },
+            dataType: "json"
+          });
+        };
+        box.appendChild(btn);
+      }
+      card.appendChild(box);
+
+      const t = document.createElement("div"); t.className = "title"; t.textContent = it.title; card.appendChild(t);
+      if (it.sub) { const s = document.createElement("div"); s.className = "sub"; s.textContent = it.sub; card.appendChild(s); }
+      if (it.swatches && it.swatches.length) {
+        const sw = document.createElement("div"); sw.className = "sw";
+        for (const h of it.swatches) { const sp = document.createElement("span"); sp.style.background = h; sw.appendChild(sp); }
+        card.appendChild(sw);
+      }
+      if (it.desc) { const d = document.createElement("div"); d.className = "desc"; d.textContent = it.desc; card.appendChild(d); }
+      grid.appendChild(card);
+    }
+    setHeight();
+  }
+
+  window.addEventListener("message", (e) => {
+    const d = e.data;
+    if (!d || d.type !== "streamlit:render") return;
+    if (d.theme) {
+      const r = document.documentElement.style;
+      if (d.theme.textColor) r.setProperty("--text", d.theme.textColor);
+      if (d.theme.secondaryBackgroundColor) r.setProperty("--card", d.theme.secondaryBackgroundColor);
+    }
+    render(d.args || {});
+  });
+  new ResizeObserver(setHeight).observe(grid);
+  send("streamlit:componentReady");
+</script>
+</body>
+</html>

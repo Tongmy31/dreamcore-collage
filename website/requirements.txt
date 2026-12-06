@@ -1,0 +1,9 @@
+streamlit
+torch
+transformers
+pillow
+numpy
+scikit-learn
+scikit-image
+requests
+rembg[cpu]
